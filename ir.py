@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 from type import Type as _Type
 
@@ -11,11 +11,14 @@ class Pos:
 
 @dataclass
 class Ir:
-    pos: Pos
+    pos: Pos = field(kw_only=True)
+
+
+class Decl(Ir): ...
 
 
 @dataclass
-class Func(Ir):
+class Func(Decl):
     name: str
     tvars: list[str]
     args: list[tuple[str, Type]]
@@ -23,6 +26,13 @@ class Func(Ir):
     ensures: list[Expr]
     requires: list[Expr]
     body: Stmt
+
+
+@dataclass
+class Data(Decl):
+    name: str
+    tvars: list[str]
+    fields: list[tuple[str, Type]]
 
 
 class Stmt(Ir): ...
@@ -72,7 +82,7 @@ class While(Stmt):
 
 @dataclass
 class Return(Stmt):
-    value: Expr
+    value: Expr | None
 
 
 @dataclass
@@ -81,7 +91,7 @@ class Break(Stmt): ...
 
 @dataclass
 class Expr(Ir):
-    type: _Type
+    type: _Type = field(kw_only=True)
 
 
 @dataclass
@@ -141,7 +151,7 @@ class Type(Ir): ...
 
 
 @dataclass
-class TData(Type):
+class TCustom(Type):
     name: str
     args: list[Type]
 
