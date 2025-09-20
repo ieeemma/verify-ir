@@ -97,7 +97,8 @@ class Check:
                 ms = [self.find_modifies(args, stmt) for stmt in stmts]
                 return set().union(*ms)  # type:ignore
             case ir.If(_, true, false):
-                return self.find_modifies(args, true) | self.find_modifies(args, false)
+                f = self.find_modifies(args, false or ir.Break(pos=stmt.pos))
+                return self.find_modifies(args, true) | f
             case ir.While(_, _, body):
                 return self.find_modifies(args, body)
             case ir.Assert(_) | ir.Assume(_) | ir.Var(_) | ir.Return(_):
@@ -139,7 +140,8 @@ class Check:
             case ir.If(cond, true, false):
                 self.expr_has_type(cond, type.Bool())
                 self.check_stmt(true)
-                self.check_stmt(false)
+                if false:
+                    self.check_stmt(false)
             case ir.While(cond, invariants, body):
                 self.expr_has_type(cond, type.Bool())
                 with self.local_expr_only():

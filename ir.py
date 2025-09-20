@@ -70,7 +70,7 @@ class Block(Stmt):
 class If(Stmt):
     cond: Expr
     true: Stmt
-    false: Stmt
+    false: Stmt | None
 
 
 @dataclass
