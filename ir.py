@@ -1,0 +1,178 @@
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Literal
+from type import Type as _Type
+
+
+class Pos:
+    index: int
+    len: int
+
+
+@dataclass
+class Ir:
+    pos: Pos
+
+
+@dataclass
+class Func(Ir):
+    name: str
+    tvars: list[str]
+    args: list[tuple[str, Type]]
+    ret: Type
+    ensures: list[Expr]
+    requires: list[Expr]
+    body: Stmt
+
+
+class Stmt(Ir): ...
+
+
+@dataclass
+class Assert(Stmt):
+    cond: Expr
+
+
+@dataclass
+class Assume(Stmt):
+    cond: Expr
+
+
+@dataclass
+class Var(Stmt):
+    name: str
+    type: Type
+    value: Expr
+
+
+@dataclass
+class Assign(Stmt):
+    target: Expr
+    value: Expr
+
+
+@dataclass
+class Block(Stmt):
+    stmts: list[Stmt]
+
+
+@dataclass
+class If(Stmt):
+    cond: Expr
+    true: Stmt
+    false: Stmt
+
+
+@dataclass
+class While(Stmt):
+    cond: Expr
+    invariants: list[Expr]
+    body: Stmt
+
+
+@dataclass
+class Return(Stmt):
+    value: Expr
+
+
+@dataclass
+class Break(Stmt): ...
+
+
+@dataclass
+class Expr(Ir):
+    type: _Type
+
+
+@dataclass
+class Qual(Expr):
+    kind: Literal["forall", "exists"]
+    tvars: list[str]
+    args: list[tuple[str, Type]]
+    cond: Expr
+
+
+@dataclass
+class Op(Expr):
+    lhs: Expr
+    op: str
+    rhs: Expr
+
+
+@dataclass
+class Call(Expr):
+    name: str
+    args: list[Expr]
+
+
+@dataclass
+class Index(Expr):
+    target: Expr
+    index: Expr
+
+
+@dataclass
+class Attr(Expr):
+    target: Expr
+    attr: str
+
+
+@dataclass
+class Sym(Expr):
+    name: str
+
+
+@dataclass
+class Array(Expr):
+    values: list[Expr]
+
+
+@dataclass
+class Map(Expr):
+    values: list[tuple[Expr, Expr]]
+
+
+@dataclass
+class Lit(Expr):
+    value: str | int | bool
+
+
+class Type(Ir): ...
+
+
+@dataclass
+class TData(Type):
+    name: str
+    args: list[Type]
+
+
+@dataclass
+class TArray(Type):
+    value: Type
+
+
+@dataclass
+class TMap(Type):
+    key: Type
+    value: Type
+
+
+@dataclass
+class TVar(Type):
+    name: str
+
+
+@dataclass
+class TString(Type): ...
+
+
+@dataclass
+class TInt(Type): ...
+
+
+@dataclass
+class TBool(Type): ...
+
+
+@dataclass
+class TVoid(Type): ...
