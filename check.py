@@ -34,7 +34,7 @@ class Check:
 
     def fresh(self) -> type.Type:
         self.tv += 1
-        return type.Var(self.tv)
+        return type.Var(self.tv, self.tvars)
 
     def force(self, ty: type.Type) -> type.Type:
         return self.apply(self.subst, ty)
@@ -69,7 +69,7 @@ class Check:
     def expr_has_type(self, expr: ir.Expr, ty: type.Type) -> type.Type:
         ty2 = self.check_expr(expr)
         if not self.unify(ty, ty2):
-            raise TypeError(f"Expected expr to have type {ty}", expr.pos)
+            raise TypeError(f"Expected type {ty} but found {ty2}", expr.pos)
         return self.force(ty2)
 
     def visit_decls(self, decls: list[ir.Decl]):
@@ -173,7 +173,10 @@ class Check:
                 if value:
                     self.expr_has_type(value, self.ret)
                 elif self.ret != type.Void():
-                    raise TypeError("Expected return value", stmt.pos)
+                    raise TypeError(
+                        f"Expected return value of type {self.ret}",
+                        stmt.pos,
+                    )
             case ir.Break():
                 ...
             case _:
@@ -212,11 +215,11 @@ class Check:
                     case type.Array(v), "+", _:
                         self.expr_has_type(rhs, v)
                         return type.Array(v)
-                    case _:
-                        raise TypeError("Invalid types to operator", expr.pos)
+                    case l, op, r:
+                        raise TypeError(f"No operator {l} {op} {r}", expr.pos)
             case ir.Call(name, args):
                 if name not in self.funcs:
-                    raise TypeError("Unbound function", expr.pos)
+                    raise TypeError(f"Unbound function '{name}'", expr.pos)
                 func = self.funcs[name]
                 tvars = {tv: self.fresh() for tv in func.tvars}
                 f_args = [self.apply(tvars, ty) for _, ty in func.args]
@@ -259,11 +262,12 @@ class Check:
             case type.Map(key, value):
                 self.expr_has_type(expr.index, key)
                 return value
-            case _:
-                raise TypeError("Invalid index target", expr.target.pos)
+            case ty:
+                raise TypeError(f"Cannot index type {ty}", expr.target.pos)
 
     def check_attr(self, expr: ir.Attr) -> type.Type:
-        match self.force(self.check_expr(expr.target)):
+        ty = self.force(self.check_expr(expr.target))
+        match ty:
             case type.Custom(name, args):
                 data = self.datas[name]
                 if expr.attr in data.fields:
@@ -271,21 +275,24 @@ class Check:
                     return self.apply(dict(zip(data.tvars, args)), ty)
             case _:
                 ...
-        raise TypeError("Target doesn't have attribute", expr.target.pos)
+        raise TypeError(f"Type {ty} has no attribute '{expr.attr}'", expr.target.pos)
 
     def check_sym(self, expr: ir.Sym) -> type.Type:
         if expr.name not in self.vars:
-            raise TypeError("Unbound symbol", expr.pos)
+            raise TypeError(f"Unbound symbol '{expr.name}'", expr.pos)
         return self.vars[expr.name]
 
     def check_type(self, ty: ir.Type) -> type.Type:
         match ty:
             case ir.TCustom(name, args):
                 if name not in self.datas:
-                    raise TypeError("Unknown type", ty.pos)
+                    raise TypeError(f"Unbound type '{name}'", ty.pos)
                 data = self.datas[name]
                 if len(args) != len(data.tvars):
-                    raise TypeError("Invalid number of type args", ty.pos)
+                    raise TypeError(
+                        f"Type '{name}' expected {len(data.tvars)} type arguments but got {len(args)}",
+                        ty.pos,
+                    )
                 return type.Custom(name, [self.check_type(a) for a in args])
             case ir.TArray(value):
                 return type.Array(self.check_type(value))
@@ -293,7 +300,7 @@ class Check:
                 return type.Map(self.check_type(key), self.check_type(value))
             case ir.TVar(name):
                 if name not in self.tvars:
-                    raise TypeError("Unbound type var", ty.pos)
+                    raise TypeError(f"Unbound type var '{name}'", ty.pos)
                 return self.tvars[name]
             case ir.TString():
                 return type.String()

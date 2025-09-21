@@ -20,39 +20,60 @@ class Data:
 class Type: ...
 
 
-@dataclass
+@dataclass(repr=False)
 class Custom(Type):
     name: str
     args: list[Type]
 
+    def __repr__(self):
+        return f"{self.name}({', '.join(map(repr, self.args))})"
 
-@dataclass
+
+@dataclass(repr=False)
 class Array(Type):
     value: Type
 
+    def __repr__(self):
+        return f"[{self.value}]"
 
-@dataclass
+
+@dataclass(repr=False)
 class Map(Type):
     key: Type
     value: Type
 
+    def __repr__(self):
+        return f"{{{self.key}: {self.value}}}"
 
-@dataclass
+
+@dataclass(repr=False)
 class Var(Type):
     tv: int
+    tvars: dict[str, Type]
+
+    def __repr__(self) -> str:
+        return next(k for k, v in self.tvars.items() if v is self)
 
 
-@dataclass
-class String(Type): ...
+@dataclass(repr=False)
+class String(Type):
+    def __repr__(self):
+        return "string"
 
 
-@dataclass
-class Int(Type): ...
+@dataclass(repr=False)
+class Int(Type):
+    def __repr__(self):
+        return "int"
 
 
-@dataclass
-class Bool(Type): ...
+@dataclass(repr=False)
+class Bool(Type):
+    def __repr__(self):
+        return "bool"
 
 
-@dataclass
-class Void(Type): ...
+@dataclass(repr=False)
+class Void(Type):
+    def __repr__(self):
+        return "void"
