@@ -1,17 +1,20 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, cast
 from type import Type as _Type
 
 
+@dataclass
 class Pos:
-    index: int
-    len: int
+    start_line: int
+    start_col: int
+    end_line: int
+    end_col: int
 
 
 @dataclass
 class Ir:
-    pos: Pos = field(kw_only=True)
+    pos: Pos = field(kw_only=True, repr=False)
 
 
 class Decl(Ir): ...
@@ -91,7 +94,7 @@ class Break(Stmt): ...
 
 @dataclass
 class Expr(Ir):
-    type: _Type = field(kw_only=True)
+    type: _Type = field(kw_only=True, repr=False, default=cast(_Type, None))
 
 
 @dataclass
