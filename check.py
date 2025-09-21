@@ -273,6 +273,8 @@ class Check:
                 if expr.attr in data.fields:
                     ty = data.fields[expr.attr]
                     return self.apply(dict(zip(data.tvars, args)), ty)
+            case type.Array(_) if expr.attr == "len":
+                return type.Int()
             case _:
                 ...
         raise TypeError(f"Type {ty} has no attribute '{expr.attr}'", expr.target.pos)
