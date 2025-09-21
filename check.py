@@ -160,7 +160,8 @@ class Check:
                 self.vars[name] = self.expr_has_type(value, self.check_type(ty))
             case ir.Assign(target, value):
                 with self.local_assign_only(True):
-                    self.expr_has_type(value, self.check_assign_target(target))
+                    ty = self.check_assign_target(target)
+                self.expr_has_type(value, ty)
             case ir.Block(stmts):
                 for s in stmts:
                     self.check_stmt(s)
