@@ -131,8 +131,8 @@ class Check:
             case ir.Func(name, _, _, _, ensures, requires, body):
                 func = self.funcs[name]
                 with self.local_tvars(func.tvar_mapping):
-                    with self.local_vars(dict(func.args)):
-                        self.ret = func.ret
+                    self.ret = func.ret
+                    with self.local_vars(dict(func.args) | {name: func.ret}):
                         with self.local_expr_only():
                             for x in ensures + requires:
                                 self.expr_has_type(x, type.Bool())
