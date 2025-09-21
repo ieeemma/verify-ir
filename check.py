@@ -210,7 +210,7 @@ class Check:
                         return type.Int()
                     case type.Int(), ("<" | "<=" | ">" | ">="), type.Int():
                         return type.Bool()
-                    case type.Bool(), ("and" | "or" | "->"), type.Bool():
+                    case type.Bool(), ("and" | "or" | "==>"), type.Bool():
                         return type.Bool()
                     case type.Array(v), "+", _:
                         self.expr_has_type(rhs, v)
