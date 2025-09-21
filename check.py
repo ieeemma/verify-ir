@@ -10,6 +10,12 @@ class TypeError(Exception):
     msg: str
     pos: ir.Pos
 
+    def pretty(self, src: str) -> str:
+        line = src.split("\n")[self.pos.start_line - 1]
+        gap = " " * (self.pos.start_col + 1)
+        arrow = "^" * (self.pos.end_col - self.pos.start_col)
+        return f"error: {self.msg}\n\n> {line}\n{gap}{arrow}"
+
 
 @dataclass
 class Check:
@@ -42,14 +48,14 @@ class Check:
     @contextmanager
     def local_tvars(self, tvars: dict[str, type.Type]):
         old = self.tvars
-        self.tvars |= tvars
+        self.tvars = self.tvars | tvars
         yield
         self.tvars = old
 
     @contextmanager
     def local_vars(self, vars: dict[str, type.Type]):
         old = self.vars
-        self.vars |= vars
+        self.vars = self.vars | vars
         yield
         self.vars = old
 

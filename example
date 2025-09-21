@@ -6,7 +6,7 @@ fn maximum(xs: [int]) int {
     let m: int = xs[0]
     let i: int = 1
     while i < xs.len {
-        invariant 0 <= i and i <= len(xs)
+        invariant 0 <= i and i <= xs.len
         invariant m >= xs[i]
         if xs[i] > m {
             m = xs[i]
