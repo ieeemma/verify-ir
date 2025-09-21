@@ -23,9 +23,11 @@ start : decl*
     ensures : ("ensures" expr)*
     requires : ("requires" expr)*
 
-  data : "data" UPPER [tvars] "{" params "}"
+  data : "data" UPPER [tvars] "{" variants "}"
+    variants: variant*
+    variant: UPPER ["(" params ")"]
 
-  tvars : "<" _comma{UPPER} ">"
+  tvars : "<" _comma{LOWER} ">"
 
   params : _comma{param}
     param : LOWER ":" type
@@ -83,15 +85,16 @@ start : decl*
     string : ESCAPED_STRING
     !bool : "true" | "false"
   
-?type : tcustom | tarray | tmap | tvar | tstring | tint | tbool | tvoid
+?type : tcustom | tarray | tmap | tstring | tint | tbool | tvoid | tvar
 
-  tcustom : UPPER "(" _comma{type} ")"
+  tcustom : UPPER ["(" targs ")"]
+    targs: _comma{type}
 
   tarray : "[" type "]"
 
   tmap : "{" type ":" type "}"
 
-  tvar : UPPER
+  tvar : LOWER
 
   tstring: "string"
 
@@ -130,11 +133,17 @@ def visit(tree: ParseTree | Token | None) -> ir.Ir:
                 visit(body),
                 pos=pos,
             )
-        case "data", [name, tvars, params]:
+        case "data", [name, tvars, variants]:
             return ir.Data(
                 str(name),
                 [str(t) for t in tvars.children] if tvars else [],
-                visit_params(params),
+                [visit(v) for v in variants.children],
+                pos=pos,
+            )
+        case "variant", [name, params]:
+            return ir.Variant(
+                str(name),
+                visit_params(params) if params else [],
                 pos=pos,
             )
 
@@ -211,7 +220,11 @@ def visit(tree: ParseTree | Token | None) -> ir.Ir:
             return ir.Lit(value == "true", pos=pos)
 
         case "tcustom", [name, args]:
-            return ir.TCustom(str(name), [visit(a) for a in args.children], pos=pos)
+            return ir.TCustom(
+                str(name),
+                [visit(a) for a in args.children] if args else [],
+                pos=pos,
+            )
         case "tarray", [value]:
             return ir.TArray(visit(value), pos=pos)
         case "tmap", [key, value]:

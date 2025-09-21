@@ -35,6 +35,12 @@ class Func(Decl):
 class Data(Decl):
     name: str
     tvars: list[str]
+    variants: list[Variant]
+
+
+@dataclass
+class Variant(Ir):
+    name: str
     fields: list[tuple[str, Type]]
 
 

@@ -93,15 +93,26 @@ class Check:
                             self.check_type(ret),
                             self.find_modifies([name for name, _ in args], body),
                         )
-                case ir.Data(name, tvars, fields):
+                case ir.Data(name, tvars, variants):
                     if name in self.datas:
                         raise TypeError("Type already defined", decl.pos)
                     tvars = {tv: self.fresh() for tv in tvars}
+                    tvar_nums = [cast(type.Var, tv).tv for tv in tvars.values()]
                     with self.local_tvars(tvars):
-                        self.datas[name] = type.Data(
-                            [cast(type.Var, tv).tv for tv in tvars.values()],
-                            {name: self.check_type(ty) for name, ty in fields},
-                        )
+                        vs: dict[str, type.Variant] = {}
+                        for v in variants:
+                            if v.name in self.funcs:
+                                raise TypeError("Variant already defined", v.pos)
+                            fs = [(name, self.check_type(ty)) for name, ty in v.fields]
+                            self.funcs[name] = type.Func(
+                                tvar_nums,
+                                tvars,
+                                fs,
+                                type.Custom(name, list(tvars.values())),
+                                set(),
+                            )
+                            vs[v.name] = type.Variant(dict(fs))
+                        self.datas[name] = type.Data(tvar_nums, vs)
                 case _:
                     raise NotImplementedError(decl)
 
@@ -277,8 +288,20 @@ class Check:
         match ty:
             case type.Custom(name, args):
                 data = self.datas[name]
-                if expr.attr in data.fields:
-                    ty = data.fields[expr.attr]
+                tv = self.fresh()
+                all_variants = True
+                for v in data.variants.values():
+                    all_variants = (
+                        all_variants
+                        and expr.attr in v.fields
+                        and self.unify(tv, v.fields[expr.attr])
+                    )
+                if all_variants:
+                    return self.apply(dict(zip(data.tvars, args)), self.force(tv))
+            case type.Narrowed(name, _, variant, args):
+                if expr.attr in variant.fields:
+                    data = self.datas[name]
+                    ty = variant.fields[expr.attr]
                     return self.apply(dict(zip(data.tvars, args)), ty)
             case type.Array(_) if expr.attr == "len":
                 return type.Int()
@@ -365,7 +388,8 @@ class Check:
             case (type.Var(tv), t) | (t, type.Var(tv)):
                 if self.occurs(t, tv):
                     return False
+                old = self.unify(t, self.subst[tv]) if tv in self.subst else True
                 self.subst[tv] = t
-                return True
+                return old
             case _:
                 return False

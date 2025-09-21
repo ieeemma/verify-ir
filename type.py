@@ -14,6 +14,11 @@ class Func:
 @dataclass
 class Data:
     tvars: list[int]
+    variants: dict[str, Variant]
+
+
+@dataclass
+class Variant:
     fields: dict[str, Type]
 
 
@@ -27,6 +32,17 @@ class Custom(Type):
 
     def __repr__(self):
         return f"{self.name}({', '.join(map(repr, self.args))})"
+
+
+@dataclass(repr=False)
+class Narrowed(Type):
+    name: str
+    variant_name: str
+    variant: Variant
+    args: list[Type]
+
+    def __repr__(self):
+        return f"{self.name}({', '.join(map(repr, self.args))}).{self.variant_name}"
 
 
 @dataclass(repr=False)
