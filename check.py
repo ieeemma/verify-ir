@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, cast
+from typing import cast
 import ir
 import type
 
@@ -18,14 +18,16 @@ class Check:
     subst: dict[int, type.Type]
 
     tv: int
-    expr_only: bool
     tvars: dict[str, type.Type]
     vars: dict[str, type.Type]
     ret: type.Type
 
+    expr_only: bool
+    assign_only: bool
+
     @staticmethod
     def check(decls: list[ir.Decl]):
-        c = Check({}, {}, {}, 0, False, {}, {}, type.Void)  # type:ignore
+        c = Check({}, {}, {}, 0, {}, {}, type.Void, False, False)  # type:ignore
         c.visit_decls(decls)
         for d in decls:
             c.check_decl(d)
@@ -57,7 +59,18 @@ class Check:
         yield
         self.expr_only = False
 
-    def expr_has_type(self, expr: ir.Expr, ty: type.Type) -> type.Type: ...
+    @contextmanager
+    def local_assign_only(self, value: bool):
+        old = self.assign_only
+        self.assign_only = value
+        yield
+        self.assign_only = old
+
+    def expr_has_type(self, expr: ir.Expr, ty: type.Type) -> type.Type:
+        ty2 = self.check_expr(expr)
+        if not self.unify(ty, ty2):
+            raise TypeError(f"Expected expr to have type {ty}", expr.pos)
+        return self.force(ty2)
 
     def visit_decls(self, decls: list[ir.Decl]):
         for decl in decls:
@@ -140,7 +153,8 @@ class Check:
                     raise TypeError("Variable already defined", stmt.pos)
                 self.vars[name] = self.expr_has_type(value, self.check_type(ty))
             case ir.Assign(target, value):
-                self.expr_has_type(value, self.check_assign_target(target))
+                with self.local_assign_only(True):
+                    self.expr_has_type(value, self.check_assign_target(target))
             case ir.Block(stmts):
                 for s in stmts:
                     self.check_stmt(s)
@@ -168,16 +182,16 @@ class Check:
     def check_assign_target(self, expr: ir.Expr) -> type.Type:
         match expr:
             case ir.Index(_, _):
-                return self.check_index(expr, self.check_assign_target)
+                return self.check_index(expr)
             case ir.Attr(_, _):
-                return self.check_attr(expr, self.check_assign_target)
+                return self.check_attr(expr)
             case ir.Sym(_):
                 return self.check_sym(expr)
             case _:
                 raise TypeError("Invalid assignment target", expr.pos)
 
     def check_expr(self, expr: ir.Expr) -> type.Type:
-        ty = self._check_expr(expr)
+        ty = (self.check_assign_target if self.assign_only else self._check_expr)(expr)
         expr.type = self.force(ty)
         return ty
 
@@ -210,9 +224,9 @@ class Check:
                     self.expr_has_type(arg, f_arg)
                 return self.apply(tvars, func.ret)
             case ir.Index(_, _):
-                return self.check_index(expr, self.check_expr)
+                return self.check_index(expr)
             case ir.Attr(_, _):
-                return self.check_attr(expr, self.check_expr)
+                return self.check_attr(expr)
             case ir.Sym(_):
                 return self.check_sym(expr)
             case ir.Array(values):
@@ -236,12 +250,11 @@ class Check:
             case _:
                 raise NotImplementedError(expr)
 
-    type Check = Callable[[ir.Expr], type.Type]
-
-    def check_index(self, expr: ir.Index, check: Check) -> type.Type:
-        match self.force(check(expr.target)):
+    def check_index(self, expr: ir.Index) -> type.Type:
+        match self.force(self.check_expr(expr.target)):
             case type.Array(value):
-                self.expr_has_type(expr.index, type.Int())
+                with self.local_assign_only(False):
+                    self.expr_has_type(expr.index, type.Int())
                 return value
             case type.Map(key, value):
                 self.expr_has_type(expr.index, key)
@@ -249,8 +262,8 @@ class Check:
             case _:
                 raise TypeError("Invalid index target", expr.target.pos)
 
-    def check_attr(self, expr: ir.Attr, check: Check) -> type.Type:
-        match self.force(check(expr.target)):
+    def check_attr(self, expr: ir.Attr) -> type.Type:
+        match self.force(self.check_expr(expr.target)):
             case type.Custom(name, args):
                 data = self.datas[name]
                 if expr.attr in data.fields:
