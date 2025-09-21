@@ -35,17 +35,6 @@ class Custom(Type):
 
 
 @dataclass(repr=False)
-class Narrowed(Type):
-    name: str
-    variant_name: str
-    variant: Variant
-    args: list[Type]
-
-    def __repr__(self):
-        return f"{self.name}({', '.join(map(repr, self.args))}).{self.variant_name}"
-
-
-@dataclass(repr=False)
 class Array(Type):
     value: Type
 
@@ -68,7 +57,10 @@ class Var(Type):
     tvars: dict[str, Type]
 
     def __repr__(self) -> str:
-        return next(k for k, v in self.tvars.items() if v is self)
+        try:
+            return next(k for k, v in self.tvars.items() if v is self)
+        except StopIteration:
+            return f"a{self.tv}"
 
 
 @dataclass(repr=False)

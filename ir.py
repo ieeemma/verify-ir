@@ -83,6 +83,19 @@ class If(Stmt):
 
 
 @dataclass
+class Match(Stmt):
+    cond: Expr
+    cases: list[Case]
+
+
+@dataclass
+class Case(Ir):
+    variant: str
+    args: list[str]
+    body: Stmt
+
+
+@dataclass
 class While(Stmt):
     cond: Expr
     invariants: list[Expr]

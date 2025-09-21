@@ -1,5 +1,5 @@
 import typing
-from lark import Lark, Token, ParseTree
+from lark import Lark, ParseTree
 
 import ir
 
@@ -32,7 +32,7 @@ start : decl*
   params : _comma{param}
     param : LOWER ":" type
 
-?stmt : assert | assume | var | assign | block | if | while | return | break
+?stmt : assert | assume | var | assign | block | if | match | while | return | break
 
   assert : "assert" expr
 
@@ -46,6 +46,11 @@ start : decl*
   block_rest : stmt* "}"
 
   if : "if" expr block ["else" block]
+
+  match : "match" expr "{" cases "}"
+    cases : case*
+    case : UPPER ["(" matches ")"] "->" stmt
+    matches : _comma{LOWER}
 
   while : "while" expr "{" invariants block_rest
     invariants : ("invariant" expr)*
@@ -87,7 +92,7 @@ start : decl*
   
 ?type : tcustom | tarray | tmap | tstring | tint | tbool | tvoid | tvar
 
-  tcustom : UPPER ["(" targs ")"]
+  tcustom : UPPER ["<" targs ">"]
     targs: _comma{type}
 
   tarray : "[" type "]"
@@ -112,12 +117,7 @@ def visit_toplevel(tree: ParseTree) -> list[ir.Decl]:
 
 
 @typing.no_type_check
-def visit(tree: ParseTree | Token | None) -> ir.Ir:
-    if tree is None:
-        return None
-    if isinstance(tree, Token):
-        return str(tree)
-
+def visit(tree: ParseTree) -> ir.Ir:
     pos = ir.Pos(
         tree.meta.line, tree.meta.column, tree.meta.end_line, tree.meta.end_column
     )
@@ -162,6 +162,19 @@ def visit(tree: ParseTree | Token | None) -> ir.Ir:
                 visit(cond),
                 visit(true),
                 visit(false) if false else None,
+                pos=pos,
+            )
+        case "match", [cond, cases]:
+            return ir.Match(
+                visit(cond),
+                [visit(c) for c in cases.children],
+                pos=pos,
+            )
+        case "case", [variant, matches, body]:
+            return ir.Case(
+                str(variant),
+                [str(m) for m in matches.children] if matches else [],
+                visit(body),
                 pos=pos,
             )
         case "while", [cond, invariants, body]:

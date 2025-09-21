@@ -136,6 +136,11 @@ class Check:
             case ir.If(_, true, false):
                 f = self.find_modifies(args, false or ir.Break(pos=stmt.pos))
                 return self.find_modifies(args, true) | f
+            case ir.Match(_, cases):
+                out: set[str] = set()
+                for case in cases:
+                    out |= self.find_modifies(args, case.body)
+                return out
             case ir.While(_, _, body):
                 return self.find_modifies(args, body)
             case ir.Assert(_) | ir.Assume(_) | ir.Var(_) | ir.Return(_) | ir.Break():
@@ -181,6 +186,39 @@ class Check:
                 self.check_stmt(true)
                 if false:
                     self.check_stmt(false)
+            case ir.Match(cond, cases):
+                ty = self.force(self.check_expr(cond))
+                if isinstance(ty, type.Custom):
+                    data = self.datas[ty.name]
+                    for case in cases:
+                        if case.variant not in data.variants:
+                            raise TypeError(
+                                f"Match variant {case.variant} does not exist on type {ty}",
+                                case.pos,
+                            )
+                        variant = data.variants[case.variant]
+                        args = list(variant.fields.values())
+                        if len(args) != len(case.args):
+                            raise TypeError(
+                                f"Match variant {case.variant} has {len(args)} fields",
+                                case.pos,
+                            )
+                        for arg in case.args:
+                            if arg != "_" and arg in self.vars:
+                                raise TypeError(
+                                    f"Variable '{arg}' already defined", case.pos
+                                )
+                        subst = dict(zip(data.tvars, ty.args))
+                        vars = dict(
+                            zip(
+                                case.args,
+                                [self.apply(subst, arg) for arg in args],
+                            )
+                        )
+                        with self.local_vars(vars):
+                            self.check_stmt(case.body)
+                else:
+                    raise TypeError(f"Cannot match on type {ty}", cond.pos)
             case ir.While(cond, invariants, body):
                 self.expr_has_type(cond, type.Bool())
                 with self.local_expr_only():
@@ -293,16 +331,11 @@ class Check:
                 for v in data.variants.values():
                     all_variants = (
                         all_variants
-                        and expr.attr in v.fields
+                        and expr.attr in dict(v.fields)
                         and self.unify(tv, v.fields[expr.attr])
                     )
                 if all_variants:
                     return self.apply(dict(zip(data.tvars, args)), self.force(tv))
-            case type.Narrowed(name, _, variant, args):
-                if expr.attr in variant.fields:
-                    data = self.datas[name]
-                    ty = variant.fields[expr.attr]
-                    return self.apply(dict(zip(data.tvars, args)), ty)
             case type.Array(_) if expr.attr == "len":
                 return type.Int()
             case _:
