@@ -23,6 +23,13 @@ class Check:
     vars: dict[str, type.Type]
     ret: type.Type
 
+    @staticmethod
+    def check(decls: list[ir.Decl]):
+        c = Check({}, {}, {}, 0, False, {}, {}, type.Void)  # type:ignore
+        c.visit_decls(decls)
+        for d in decls:
+            c.check_decl(d)
+
     def fresh(self) -> type.Type:
         self.tv += 1
         return type.Var(self.tv)
@@ -77,7 +84,7 @@ class Check:
                             {name: self.check_type(ty) for name, ty in fields},
                         )
                 case _:
-                    raise NotImplementedError
+                    raise NotImplementedError(decl)
 
     def find_modifies(self, args: list[str], stmt: ir.Stmt) -> set[str]:
         match stmt:
@@ -101,10 +108,10 @@ class Check:
                 return self.find_modifies(args, true) | f
             case ir.While(_, _, body):
                 return self.find_modifies(args, body)
-            case ir.Assert(_) | ir.Assume(_) | ir.Var(_) | ir.Return(_):
+            case ir.Assert(_) | ir.Assume(_) | ir.Var(_) | ir.Return(_) | ir.Break():
                 return set()
             case _:
-                raise NotImplementedError
+                raise NotImplementedError(stmt)
 
     def check_decl(self, decl: ir.Decl):
         match decl:
@@ -120,7 +127,7 @@ class Check:
             case ir.Data(_, _, _):
                 ...
             case _:
-                raise NotImplementedError
+                raise NotImplementedError(decl)
 
     def check_stmt(self, stmt: ir.Stmt):
         match stmt:
@@ -156,7 +163,7 @@ class Check:
             case ir.Break():
                 ...
             case _:
-                raise NotImplementedError
+                raise NotImplementedError(stmt)
 
     def check_assign_target(self, expr: ir.Expr) -> type.Type:
         match expr:
@@ -164,6 +171,8 @@ class Check:
                 return self.check_index(expr, self.check_assign_target)
             case ir.Attr(_, _):
                 return self.check_attr(expr, self.check_assign_target)
+            case ir.Sym(_):
+                return self.check_sym(expr)
             case _:
                 raise TypeError("Invalid assignment target", expr.pos)
 
@@ -204,10 +213,8 @@ class Check:
                 return self.check_index(expr, self.check_expr)
             case ir.Attr(_, _):
                 return self.check_attr(expr, self.check_expr)
-            case ir.Sym(name):
-                if name not in self.vars:
-                    raise TypeError("Unbound symbol", expr.pos)
-                return self.vars[name]
+            case ir.Sym(_):
+                return self.check_sym(expr)
             case ir.Array(values):
                 v = self.fresh()
                 for value in values:
@@ -227,7 +234,7 @@ class Check:
             case ir.Lit(bool(_)):
                 return type.Bool()
             case _:
-                raise NotImplementedError
+                raise NotImplementedError(expr)
 
     type Check = Callable[[ir.Expr], type.Type]
 
@@ -252,6 +259,11 @@ class Check:
             case _:
                 ...
         raise TypeError("Target doesn't have attribute", expr.target.pos)
+
+    def check_sym(self, expr: ir.Sym) -> type.Type:
+        if expr.name not in self.vars:
+            raise TypeError("Unbound symbol", expr.pos)
+        return self.vars[expr.name]
 
     def check_type(self, ty: ir.Type) -> type.Type:
         match ty:
@@ -279,7 +291,7 @@ class Check:
             case ir.TVoid():
                 return type.Void()
             case _:
-                raise NotImplementedError
+                raise NotImplementedError(ty)
 
     def apply(self, subst: dict[int, type.Type], ty: type.Type) -> type.Type:
         match ty:
@@ -294,7 +306,7 @@ class Check:
             case type.String() | type.Int() | type.Bool() | type.Void():
                 return ty
             case _:
-                raise NotImplementedError
+                raise NotImplementedError(ty)
 
     def occurs(self, ty: type.Type, tv: int) -> bool:
         match ty:
@@ -309,7 +321,7 @@ class Check:
             case type.String() | type.Int() | type.Bool() | type.Void():
                 return False
             case _:
-                raise NotImplementedError
+                raise NotImplementedError(ty)
 
     def unify(self, a: type.Type, b: type.Type) -> bool:
         match a, b:
