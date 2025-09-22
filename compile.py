@@ -149,6 +149,8 @@ class CompileFn:
             case ir.Op(lhs, op, rhs):
                 op = {"and": "&&", "or": "||"}.get(op, op)
                 return self.compile_expr(lhs) + " " + op + " " + self.compile_expr(rhs)
+            case ir.Is(lhs, variant):
+                return self.compile_expr(lhs) + " is " + variant
             case ir.Call(name, args):
                 gs = self.gensym(expr.type)
                 self.emit(

@@ -67,7 +67,9 @@ start : decl*
 
   ?and : implies ("and" and)?
 
-  ?implies : compare ("==>" implies)?
+  ?implies : is ("==>" implies)?
+
+  ?is : compare ("is" UPPER)?
 
   ?!compare : term (("<" | "<=" | ">" | ">=") compare)?
 
@@ -204,6 +206,8 @@ def visit(tree: ParseTree) -> ir.Ir:
             return ir.Op(visit(lhs), "and", visit(rhs), pos=pos)
         case "implies", [lhs, rhs]:
             return ir.Op(visit(lhs), "==>", visit(rhs), pos=pos)
+        case "is", [lhs, variant]:
+            return ir.Is(visit(lhs), str(variant))
         case "compare", [lhs, op, rhs]:
             return ir.Op(visit(lhs), str(op), visit(rhs), pos=pos)
         case "term", [lhs, op, rhs]:

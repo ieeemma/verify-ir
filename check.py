@@ -220,7 +220,7 @@ class Check:
                         with self.local_vars(vars):
                             self.check_stmt(case.body)
                 else:
-                    raise TypeError(f"Cannot match on type {ty}", cond.pos)
+                    raise TypeError(f"Cannot variant match on type {ty}", cond.pos)
             case ir.While(cond, invariants, body):
                 with self.local_expr_only():
                     self.expr_has_type(cond, type.Bool())
@@ -275,6 +275,18 @@ class Check:
                         return type.Array(v)
                     case l, op, r:
                         raise TypeError(f"No operator {l} {op} {r}", expr.pos)
+            case ir.Is(lhs, variant):
+                ty = self.force(self.check_expr(lhs))
+                if isinstance(ty, type.Custom):
+                    data = self.datas[ty.name]
+                    if variant not in data.variants:
+                        raise TypeError(
+                            f"Match variant {variant} does not exist on type {ty}",
+                            lhs.pos,
+                        )
+                    return type.Bool()
+                else:
+                    raise TypeError(f"Cannot variant match on type {ty}", lhs.pos)
             case ir.Call(name, args):
                 if name not in self.funcs:
                     raise TypeError(f"Unbound function '{name}'", expr.pos)

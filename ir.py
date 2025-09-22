@@ -133,6 +133,12 @@ class Op(Expr):
 
 
 @dataclass
+class Is(Expr):
+    lhs: Expr
+    variant: str
+
+
+@dataclass
 class Call(Expr):
     name: str
     args: list[Expr]
