@@ -86,13 +86,15 @@ class Check:
                         raise TypeError("Function already defined", decl.pos)
                     tvars = {tv: self.fresh() for tv in tvars}
                     with self.local_tvars(tvars):
-                        self.funcs[name] = type.Func(
+                        f = type.Func(
                             [cast(type.Var, tv).tv for tv in tvars.values()],
                             tvars,
                             [(name, self.check_type(ty)) for name, ty in args],
                             self.check_type(ret),
                             self.find_modifies([name for name, _ in args], body),
                         )
+                        self.funcs[name] = f
+                        decl.func = f
                 case ir.Data(name, tvars, variants):
                     if name in self.datas:
                         raise TypeError("Type already defined", decl.pos)

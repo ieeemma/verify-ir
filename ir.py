@@ -1,7 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Literal, cast
-from type import Type as _Type
+from type import Type as _Type, Func as _Func
 
 
 @dataclass
@@ -29,6 +29,7 @@ class Func(Decl):
     ensures: list[Expr]
     requires: list[Expr]
     body: Stmt
+    func: _Func = field(kw_only=True, repr=False, default=cast(_Func, None))
 
 
 @dataclass
