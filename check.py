@@ -222,8 +222,8 @@ class Check:
                 else:
                     raise TypeError(f"Cannot match on type {ty}", cond.pos)
             case ir.While(cond, invariants, body):
-                self.expr_has_type(cond, type.Bool())
                 with self.local_expr_only():
+                    self.expr_has_type(cond, type.Bool())
                     for i in invariants:
                         self.expr_has_type(i, type.Bool())
                 self.check_stmt(body)
