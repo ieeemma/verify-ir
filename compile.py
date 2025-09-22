@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, Iterable
+from typing import Callable, Iterable, cast
 
 import doc
 import ir
@@ -49,13 +49,21 @@ def compile_decl(decl: ir.Decl) -> doc.Doc:
             ]
             body = doc.Indent(doc.VSep(vars + body))
 
-            return base + ret | doc.Indent(doc.VSep(es + rs + ms)) | "{" | body | "}"
+            return (
+                base + ret
+                | doc.Indent(doc.VSep(es + rs + ms))
+                | "{"
+                | body
+                | "}" + "\n"
+            )
 
         case ir.Data(name, tvars, variants):
             return (
                 "datatype"
                 + compile_tvars(tvars)
+                + " "
                 + block(v.name + compile_args(v.fields, parens) + "," for v in variants)
+                + "\n"
             )
         case _:
             raise NotImplementedError(decl)
@@ -109,8 +117,12 @@ class CompileFn:
                 if false:
                     self.emit(doc.Atom("else"))
                     self.compile_stmt(false)
-            case ir.Match(_, _):
-                raise NotImplementedError
+            case ir.Match(cond, cases):
+                gs = self.gensym(cond.type)
+                self.emit(gs + " := " + self.compile_expr(cond))
+                self.compile_case(cases[0], gs, False)
+                for case in cases[1:]:
+                    self.compile_case(case, gs, True)
             case ir.While(cond, invariants, ir.Block(stmts)):
                 self.emit("while " + parens(self.compile_expr(cond)) + " {")
                 with self.block() as blk:
@@ -134,6 +146,20 @@ class CompileFn:
                 self.emit(doc.Atom("break;"))
             case _:
                 raise NotImplementedError(stmt)
+
+    def compile_case(self, case: ir.Case, gs: doc.Doc, els: bool):
+        self.vars |= dict(zip(case.args, case.arg_tys))
+        self.emit(
+            doc.Atom("else " if els else "")
+            + "if "
+            + parens(gs + " is " + case.variant)
+        )
+        body = (
+            case.body
+            if isinstance(case.body, ir.Block)
+            else ir.Block([case.body], pos=cast(ir.Pos, None))
+        )
+        self.compile_stmt(body)
 
     def compile_expr(self, expr: ir.Expr) -> doc.Doc:
         match expr:

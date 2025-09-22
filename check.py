@@ -211,13 +211,8 @@ class Check:
                                     f"Variable '{arg}' already defined", case.pos
                                 )
                         subst = dict(zip(data.tvars, ty.args))
-                        vars = dict(
-                            zip(
-                                case.args,
-                                [self.apply(subst, arg) for arg in args],
-                            )
-                        )
-                        with self.local_vars(vars):
+                        case.arg_tys = [self.apply(subst, arg) for arg in args]
+                        with self.local_vars(dict(zip(case.args, case.arg_tys))):
                             self.check_stmt(case.body)
                 else:
                     raise TypeError(f"Cannot variant match on type {ty}", cond.pos)

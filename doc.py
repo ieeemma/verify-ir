@@ -76,8 +76,9 @@ class VSep(Doc):
     docs: list[Doc]
 
     def _render(self, out: list[str], indent: int):
-        self.docs[0]._render(out, indent)
-        for doc in self.docs[1:]:
-            out.append("\n")
-            out.append("    " * indent)
-            doc._render(out, indent)
+        if self.docs:
+            self.docs[0]._render(out, indent)
+            for doc in self.docs[1:]:
+                out.append("\n")
+                out.append("    " * indent)
+                doc._render(out, indent)

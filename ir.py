@@ -94,6 +94,9 @@ class Case(Ir):
     variant: str
     args: list[str]
     body: Stmt
+    arg_tys: list[_Type] = field(
+        kw_only=True, repr=False, default=cast(list[_Type], None)
+    )
 
 
 @dataclass
