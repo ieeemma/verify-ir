@@ -46,9 +46,9 @@ class Check:
         return self.apply(self.subst, ty)
 
     @contextmanager
-    def local_tvars(self, tvars: dict[str, type.Type]):
+    def local_tvars(self):
         old = self.tvars
-        self.tvars = self.tvars | tvars
+        self.tvars = {**self.tvars}
         yield
         self.tvars = old
 
@@ -84,8 +84,10 @@ class Check:
                 case ir.Func(name, tvars, args, ret, _, _, body):
                     if name in self.funcs:
                         raise TypeError("Function already defined", decl.pos)
-                    tvars = {tv: self.fresh() for tv in tvars}
-                    with self.local_tvars(tvars):
+
+                    with self.local_tvars():
+                        tvars = {tv: self.fresh() for tv in tvars}
+                        self.tvars |= tvars
                         f = type.Func(
                             [cast(type.Var, tv).tv for tv in tvars.values()],
                             tvars,
@@ -98,9 +100,10 @@ class Check:
                 case ir.Data(name, tvars, variants):
                     if name in self.datas:
                         raise TypeError("Type already defined", decl.pos)
-                    tvars = {tv: self.fresh() for tv in tvars}
-                    tvar_nums = [cast(type.Var, tv).tv for tv in tvars.values()]
-                    with self.local_tvars(tvars):
+                    with self.local_tvars():
+                        tvars = {tv: self.fresh() for tv in tvars}
+                        self.tvars |= tvars
+                        tvar_nums = [cast(type.Var, tv).tv for tv in tvars.values()]
                         vs: dict[str, type.Variant] = {}
                         for v in variants:
                             if v.name in self.funcs:
@@ -154,7 +157,8 @@ class Check:
         match decl:
             case ir.Func(name, _, _, _, ensures, requires, body):
                 func = self.funcs[name]
-                with self.local_tvars(func.tvar_mapping):
+                with self.local_tvars():
+                    self.tvars |= func.tvar_mapping
                     self.ret = func.ret
                     with self.local_vars(dict(func.args) | {name: func.ret}):
                         with self.local_expr_only():
@@ -254,7 +258,8 @@ class Check:
     def _check_expr(self, expr: ir.Expr) -> type.Type:
         match expr:
             case ir.Qual(_, tvars, args, cond):
-                with self.local_tvars({tv: self.fresh() for tv in tvars}):
+                with self.local_tvars():
+                    self.tvars |= {tv: self.fresh() for tv in tvars}
                     with self.local_vars({n: self.check_type(ty) for n, ty in args}):
                         return self.expr_has_type(cond, type.Bool())
             case ir.Op(lhs, op, rhs):
